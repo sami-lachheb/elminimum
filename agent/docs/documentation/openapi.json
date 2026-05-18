@@ -1,0 +1,415 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "CTF Challenge Generator",
+    "description": "Generate CTF challenge deployment files from natural language prompts",
+    "version": "1.0.0"
+  },
+  "paths": {
+    "/api/v1/generate": {
+      "post": {
+        "tags": [
+          "generation"
+        ],
+        "summary": "Generate Files",
+        "description": "Generate CTF challenge deployment files from natural language prompt.\n\nArgs:\n    request: GenerationRequest containing the natural language prompt\n    output_manager: OutputManager instance (injected)\n    ctfd_client: CTFdClient instance (injected)\n\nReturns:\n    GenerationResponse with docker-compose.yml, Dockerfile, entrypoint.sh,\n    generation_id, challenge_id, and output_path\n\nRaises:\n    HTTPException: For validation, generation, or syntax errors",
+        "operationId": "generate_files_api_v1_generate_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GenerationRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GenerationResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/generations": {
+      "get": {
+        "tags": [
+          "generation"
+        ],
+        "summary": "List Generations",
+        "description": "List all available generations sorted by creation time.\n\nArgs:\n    output_manager: OutputManager instance (injected)\n\nReturns:\n    JSON with generations list containing generation_id, created_at, path\n    Sorted by created_at (newest first)",
+        "operationId": "list_generations_api_v1_generations_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/chat": {
+      "post": {
+        "tags": [
+          "chat"
+        ],
+        "summary": "Chat",
+        "description": "Conversational endpoint for CTF challenge generation and assistance.",
+        "operationId": "chat_api_v1_chat_post",
+        "parameters": [
+          {
+            "name": "config",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "title": "Config"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ChatRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChatResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/chat/{thread_id}/history": {
+      "get": {
+        "tags": [
+          "chat"
+        ],
+        "summary": "Get Chat History",
+        "description": "Retrieve message history for a specific thread.",
+        "operationId": "get_chat_history_api_v1_chat__thread_id__history_get",
+        "parameters": [
+          {
+            "name": "thread_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Thread Id"
+            }
+          },
+          {
+            "name": "config",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "title": "Config"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/health": {
+      "get": {
+        "summary": "Health Check",
+        "description": "Health check endpoint.",
+        "operationId": "health_check_health_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "ChatRequest": {
+        "properties": {
+          "thread_id": {
+            "type": "string",
+            "title": "Thread Id",
+            "description": "Unique thread identifier for the session"
+          },
+          "message": {
+            "type": "string",
+            "title": "Message",
+            "description": "User message"
+          }
+        },
+        "type": "object",
+        "required": [
+          "thread_id",
+          "message"
+        ],
+        "title": "ChatRequest",
+        "description": "Request model for conversational CTF challenge generation."
+      },
+      "ChatResponse": {
+        "properties": {
+          "thread_id": {
+            "type": "string",
+            "title": "Thread Id",
+            "description": "Unique thread identifier for the session"
+          },
+          "response": {
+            "type": "string",
+            "title": "Response",
+            "description": "Agent response message"
+          },
+          "phase": {
+            "type": "string",
+            "title": "Phase",
+            "description": "Current agent phase"
+          },
+          "challenge_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Challenge Id",
+            "description": "CTFd challenge ID if generated"
+          },
+          "challenge_path": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Challenge Path",
+            "description": "Path to challenge files if generated"
+          },
+          "error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error",
+            "description": "Error message if any"
+          }
+        },
+        "type": "object",
+        "required": [
+          "thread_id",
+          "response",
+          "phase"
+        ],
+        "title": "ChatResponse",
+        "description": "Response model for conversational CTF challenge generation."
+      },
+      "GenerationRequest": {
+        "properties": {
+          "prompt": {
+            "type": "string",
+            "title": "Prompt",
+            "description": "Natural language challenge description"
+          }
+        },
+        "type": "object",
+        "required": [
+          "prompt"
+        ],
+        "title": "GenerationRequest",
+        "description": "Request model for CTF challenge file generation."
+      },
+      "GenerationResponse": {
+        "properties": {
+          "docker_compose": {
+            "type": "string",
+            "title": "Docker Compose",
+            "description": "Generated docker-compose.yml content"
+          },
+          "dockerfile": {
+            "type": "string",
+            "title": "Dockerfile",
+            "description": "Generated Dockerfile content"
+          },
+          "entrypoint": {
+            "type": "string",
+            "title": "Entrypoint",
+            "description": "Generated entrypoint.sh content"
+          },
+          "generation_id": {
+            "type": "string",
+            "title": "Generation Id",
+            "description": "8-character hexadecimal generation ID"
+          },
+          "output_path": {
+            "type": "string",
+            "title": "Output Path",
+            "description": "Filesystem path to generation directory"
+          },
+          "challenge_path": {
+            "type": "string",
+            "title": "Challenge Path",
+            "description": "Relative path for lab-service (e.g., 'generated/abc123')"
+          },
+          "challenge_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Challenge Id",
+            "description": "CTFd challenge ID (integer)"
+          },
+          "challenge_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Challenge Name",
+            "description": "CTFd challenge name"
+          }
+        },
+        "type": "object",
+        "required": [
+          "docker_compose",
+          "dockerfile",
+          "entrypoint",
+          "generation_id",
+          "output_path",
+          "challenge_path"
+        ],
+        "title": "GenerationResponse",
+        "description": "Response model containing generated CTF challenge files."
+      },
+      "HTTPValidationError": {
+        "properties": {
+          "detail": {
+            "items": {
+              "$ref": "#/components/schemas/ValidationError"
+            },
+            "type": "array",
+            "title": "Detail"
+          }
+        },
+        "type": "object",
+        "title": "HTTPValidationError"
+      },
+      "ValidationError": {
+        "properties": {
+          "loc": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "integer"
+                }
+              ]
+            },
+            "type": "array",
+            "title": "Location"
+          },
+          "msg": {
+            "type": "string",
+            "title": "Message"
+          },
+          "type": {
+            "type": "string",
+            "title": "Error Type"
+          },
+          "input": {
+            "title": "Input"
+          },
+          "ctx": {
+            "type": "object",
+            "title": "Context"
+          }
+        },
+        "type": "object",
+        "required": [
+          "loc",
+          "msg",
+          "type"
+        ],
+        "title": "ValidationError"
+      }
+    }
+  }
+}

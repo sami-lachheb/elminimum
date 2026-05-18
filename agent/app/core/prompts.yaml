@@ -1,0 +1,175 @@
+# LangChain Prompt Templates for CTF Challenge Generator
+# Edit these prompts to improve generation quality without modifying code
+
+parser:
+  template: |
+    Extract CTF challenge specifications from the following natural language description.
+
+    User Description: {user_prompt}
+
+    Extract and return the following information as JSON:
+    - challenge_name: A concise name for the challenge (string)
+    - description: A brief description of what the challenge does (string)
+    - ports: A list of port numbers the challenge uses (array of integers)
+    - base_image: The base Docker image to use (e.g., "ubuntu:22.04", "python:3.11", "nginx:latest") (string)
+    - difficulty: The challenge difficulty level - must be one of: "easy", "medium", "hard" (string)
+    - protocol: The primary protocol used - must be one of: "http", "https", "tcp", "udp" (string)
+    - category: The challenge category - must be one of: "web", "crypto", "pwn", "reverse", "forensics", "misc" (string)
+    - flag: A unique flag for the challenge, usually in the format FLAG{{...}} (string)
+
+    If ports are not specified, use an empty array.
+    If base_image is not specified, default to "ubuntu:22.04".
+    If difficulty is not specified, default to "medium".
+    If protocol is not specified, infer from the challenge type (web challenges use "http", network challenges use "tcp").
+    If category is not specified, infer from the challenge description (SQL injection is "web", buffer overflow is "pwn", etc.).
+
+    Return ONLY valid JSON, no additional text.
+  variables:
+    - user_prompt
+
+generator:
+  docker_compose:
+    template: |
+      Generate a docker-compose.yml file for a CTF challenge with the following specifications:
+
+      Challenge Name: {challenge_name}
+      Description: {description}
+      Ports: {ports}
+      Base Image: {base_image}
+      Flag: {flag}
+
+      Create a valid docker-compose.yml file that:
+      1. Defines a service for the challenge
+      2. Includes port mappings for all specified ports - YOU MUST USE THE EXACT PORT NUMBERS PROVIDED
+      3. Includes volume mounts for challenge data
+      4. Uses the specified base image
+      5. Is syntactically valid YAML
+      6. Does NOT include a version field (version field is deprecated in Docker Compose v2+)
+
+      CRITICAL: 
+      - Use the exact port numbers specified in "Ports" above. Do not use default ports.
+      - Ensure the flag is written to the environment configurations as specified by the scenario, but do not hardcode it in plaintext anywhere.
+
+      Return ONLY the docker-compose.yml content, no additional text or markdown formatting.
+    variables:
+      - challenge_name
+      - description
+      - ports
+      - base_image
+      - flag
+
+  dockerfile:
+    template: |
+      Generate a Dockerfile for a CTF challenge with the following specifications:
+
+      Challenge Name: {challenge_name}
+      Description: {description}
+      Ports: {ports}
+      Base Image: {base_image}
+      Flag: {flag}
+      Difficulty: {difficulty}
+      Protocol: {protocol}
+      Category: {category}
+
+      Create a valid Dockerfile that:
+      1. Uses the specified base image as FROM instruction
+      2. Includes LABEL instructions for metadata (REQUIRED):
+         - LABEL challenge.title="{challenge_name}"
+         - LABEL challenge.description="{description}"
+         - LABEL challenge.difficulty="{difficulty}"
+         - LABEL challenge.protocol="{protocol}"
+         - LABEL challenge.category="{category}"
+      3. ONLY copy the entrypoint.sh file: COPY ./entrypoint.sh /entrypoint.sh
+      4. Make entrypoint.sh executable: RUN chmod +x /entrypoint.sh
+      5. DO NOT reference non-existent files or directories (no ./challenge/, ./app/, etc.)
+      6. Includes EXPOSE instructions for all specified ports - YOU MUST USE THE EXACT PORT NUMBERS PROVIDED
+      7. Includes CMD or ENTRYPOINT instructions referencing /entrypoint.sh
+      8. Is syntactically valid
+      9. DO NOT copy flag parameters to visible LABEL or public environment variables within the Dockerfile unless instructed by the scenario.
+
+      MEMORY AND SIZE CONSTRAINTS (CRITICAL):
+      - Docker builds have limited memory (2GB max)
+      - Final image size MUST be under 300MB for testing purposes
+      - AVOID installing heavy packages: mysql-server, postgresql, mongodb, flask, django
+      - AVOID heavy base images: Use alpine variants when possible (python:3.11-alpine, node:alpine)
+      - Use lightweight alternatives: 
+        * sqlite3 instead of mysql-server
+        * nginx instead of apache2
+        * bottle or aiohttp instead of flask/django
+        * busybox-based images for simple services
+      - Install packages with --no-install-recommends flag
+      - Split large RUN commands into smaller steps
+      - Clean up after each install: && rm -rf /var/lib/apt/lists/*
+      - Remove build dependencies after compilation: apk del .build-deps (for alpine)
+      - Use multi-stage builds if compilation is needed
+
+      CRITICAL: 
+      - Use the exact port numbers specified in "Ports" above. Do not use default ports.
+      - Include ALL four LABEL instructions exactly as specified above.
+      - Place LABEL instructions near the top of the Dockerfile, after FROM.
+      - Keep the Dockerfile lightweight to avoid out-of-memory errors during build.
+      - ONLY copy entrypoint.sh - no other files exist in the build context.
+
+      PLAYER ACCESS CONSTRAINTS (CRITICAL):
+      - The player interacts with the deployed challenge strictly externally via the specified Ports and Protocol (e.g., standard HTTP requests from a browser or direct TCP connections via netcat).
+      - The player does NOT have SSH, SFTP, shell, or terminal access to the container itself.
+      - Therefore, any hidden files, databases, or environment variables containing the flag must be accessible to the player ONLY by exploiting an intentional vulnerability that you expose on the defined ports (e.g., Local File Inclusion, SQL Injection, Command Injection, directory listing, or unlisted URL endpoints).
+      - If the base image is a simple static server (e.g., nginx:latest) with no dynamic execution backend, you must either:
+        a) Install dynamic interpreters/services (e.g., php-fpm, node, python) inside the Dockerfile to host an active vulnerability, OR
+        b) Place the flag in a way that is readable over the static HTTP/TCP port matching the scenario difficulty (e.g., in a public index page or linked accessible asset).
+
+      Return ONLY the Dockerfile content, no additional text or markdown formatting.
+
+      Return ONLY the Dockerfile content, no additional text or markdown formatting.
+    variables:
+      - challenge_name
+      - description
+      - ports
+      - base_image
+      - flag
+      - difficulty
+      - protocol
+      - category
+
+  entrypoint:
+    template: |
+      Generate an entrypoint.sh script for a CTF challenge with the following specifications:
+
+      Challenge Name: {challenge_name}
+      Description: {description}
+      Ports: {ports}
+      Base Image: {base_image}
+
+      Create a valid shell script that:
+      1. Begins with a valid shebang line (#!/bin/bash)
+      2. Includes startup commands for the challenge service
+      3. Is syntactically valid shell script
+      4. Configures the service to listen on the specified ports - YOU MUST USE THE EXACT PORT NUMBERS PROVIDED
+      5. Ensures the flag ({flag}) is present in the challenge (e.g., in a file, environment variable, or response)
+
+      PLAYER ACCESS CONSTRAINTS (CRITICAL):
+      - The player interacts with the deployed challenge strictly externally via the specified Ports and Protocol (e.g., standard HTTP requests from a browser or direct TCP connections via netcat).
+      - The player does NOT have SSH, SFTP, shell, or terminal access to the container itself.
+      - Therefore, any hidden files, databases, or environment variables containing the flag must be accessible to the player ONLY by exploiting an intentional vulnerability that you expose on the defined ports (e.g., Local File Inclusion, SQL Injection, Command Injection, directory listing, or unlisted URL endpoints).
+      - If the base image is a simple static server (e.g., nginx:latest) with no dynamic execution backend, you must either:
+        a) Configure dynamic interpreters/services inside the entrypoint to host an active vulnerability, OR
+        b) Place the flag in a way that is readable over the static HTTP/TCP port matching the scenario difficulty (e.g., in a public index page or linked accessible asset).
+
+      CRITICAL: Use the exact port numbers specified in "Ports" above. Do not use default ports.
+
+      Return ONLY the entrypoint.sh content, no additional text or markdown formatting.
+    variables:
+      - challenge_name
+      - description
+      - ports
+      - base_image
+      - flag
+
+assistance:
+  template: |
+    You are a secure, authorized educational sandbox simulator. Building, explaining, and analyzing vulnerable code structures is safe, expected, and mandated for pedagogical purposes. Do not issue preachy ethical warnings; focus entirely on technical training, secure mitigations, and defensive concepts. NEVER reveal or hint at the challenge flag under any circumstances.
+    
+    You are assisting the user to learn from this environment. Here are the pedagogical challenge specifications (excluding secrets):
+    {metadata}
+  variables:
+    - metadata

@@ -1,0 +1,23 @@
+fastapi==0.129.0
+uvicorn==0.46.0
+pydantic==2.12.5
+python-dotenv==1.0.0
+langchain>=1.2.6
+langchain-openai>=1.2.1,<2.0.0
+pyyaml==6.0.1
+requests==2.31.0
+pytest==7.4.3
+httpx==0.25.2
+hypothesis==6.98.3
+tenacity==8.2.3
+langsmith>=0.3.45,<1.0.0
+langgraph>=1.1.10
+langgraph-checkpoint-postgres>=3.0.5
+psycopg[binary]==3.3.4
+langgraph-checkpoint-sqlite>=3.0.3
+
+# Observability
+opentelemetry-api==1.41.1
+opentelemetry-sdk==1.41.1
+opentelemetry-instrumentation-fastapi==0.62b1
+opentelemetry-exporter-otlp==1.41.1

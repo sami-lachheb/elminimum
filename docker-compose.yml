@@ -1,0 +1,36 @@
+
+services:
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    container_name: ctf-generator-frontend
+    ports:
+      - "8401:8401"
+    volumes:
+      - ./frontend:/app
+      - /app/node_modules
+    environment:
+      - REACT_APP_API_URL=http://localhost:8400
+      - PORT=8401
+    networks:
+      - ctf-network
+    command: npm start
+
+  agent:
+    build:
+      context: ./agent
+      dockerfile: Dockerfile
+    container_name: ctf-generator-agent
+    ports:
+      - "8400:8400"
+    volumes:
+      - ./agent:/app
+    networks:
+      - ctf-network
+    command: uvicorn app.main:app --host 0.0.0.0 --port 8400 --reload
+    env_file:
+      - env.agent
+networks:
+  ctf-network:
+    driver: bridge

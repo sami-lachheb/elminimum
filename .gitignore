@@ -1,0 +1,25 @@
+# Environment and secret files
+env.agent
+.env
+*.agent
+*.env
+
+# Dependencies
+frontend/node_modules/
+node_modules/
+
+# Python caching
+__pycache__/
+*.py[cod]
+*.so
+.pytest_cache/
+.hypothesis/
+.venv/
+venv/
+env/
+
+# Editor files
+.vscode/
+.idea/
+*.swp
+*.swo
